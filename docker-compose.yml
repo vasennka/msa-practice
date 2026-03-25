@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  greeting-service:
+    build: ./greeting-service
+    container_name: greeting
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+    networks:
+      - msa-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  user-service:
+    build: ./user-service
+    container_name: user
+    ports:
+      - "3002:3002"
+    environment:
+      - PORT=3002
+    networks:
+      - msa-network
+    volumes:
+      - user-data:/app
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  composer-service:
+    build: ./composer-service
+    container_name: composer
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - GREETING_SERVICE_URL=http://greeting:3001
+      - USER_SERVICE_URL=http://user:3002
+    networks:
+      - msa-network
+    depends_on:
+      - greeting-service
+      - user-service
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  msa-network:
+    driver: bridge
+
+volumes:
+  user-data:
